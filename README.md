@@ -697,6 +697,22 @@ grep 'nc_bot_webhooks: DEBUG mapped' /var/www/html/data/nextcloud.log
 | **Apprise 500 error** | Check the Nextcloud log for the specific error; may indicate a missing or misconfigured dependency. |
 | **Bot not listed in room participants** | The `ensureBotParticipants()` method runs automatically on save, but you may need to re-check the room in admin settings to trigger it. |
 
+### Pretty-URL 404s on self-hosted Nextcloud
+
+On a self-hosted Nextcloud (for example a docker compose stack built on the official `nextcloud:latest` image), URLs without `/index.php` can return 404: `/login`, `/apps/<app>/...`, and webhook endpoint URLs such as `https://<host>/apps/nc_bot_webhooks/webhook/...`. Paths that are real files keep working (`status.php`, `remote.php/dav/...`, static assets). This commonly appears after migrating away from an app-managed instance (such as TrueNAS SCALE ix-apps): the app's Apache render supplied the URL routing, and the official image does not.
+
+**Cause:** the `.htaccess` shipped with Nextcloud has no catch-all rule for requests that are not real files. The docroot `.htaccess` itself is honored (the base image's Apache config sets `AllowOverride All` on `<Directory /var/www/>`); it just lacks the catch-all.
+
+**Fix:** append a four-line catch-all to the Nextcloud code's `.htaccess`. For a custom Dockerfile based on `nextcloud:latest`:
+
+```dockerfile
+RUN printf '%s\n' '' 'RewriteCond %{REQUEST_URI} !^/index.php/' 'RewriteCond %{REQUEST_FILENAME} !-f' 'RewriteCond %{REQUEST_FILENAME} !-d' 'RewriteRule ^(.*)$ index.php/$1 [L]' >> /usr/src/nextcloud/.htaccess
+```
+
+The image entrypoint rsyncs `/usr/src/nextcloud` into `/var/www/html` at start, so the rule lands in the live docroot on every start and survives container recreates and rebuilds. On non-Docker hosts, the same four lines can be appended directly to the Nextcloud docroot `.htaccess`; a Nextcloud upgrade may overwrite that file, so re-check the catch-all after upgrades.
+
+**Verify:** `curl -I https://<host>/login` should return `200` (not a 404, and not a redirect to `/index.php/login`). Then send a real webhook payload to the configured endpoint and confirm it lands. The first `RewriteCond` is the loop guard: it stops a rewritten `/index.php/...` URI from matching the rule again.
+
 ---
 
 ## Integrations
