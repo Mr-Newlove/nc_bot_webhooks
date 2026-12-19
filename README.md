@@ -121,7 +121,7 @@ https://your-nextcloud-server/apps/nc_bot_webhooks/discord-webhook/<room-token>/
 https://your-nextcloud-server/apps/nc_bot_webhooks/apprise-webhook/<room-token>/notify/<auth-token>
 ```
 
-> **Note:** The `notify` segment is required; Apprise's `apprises://` URL scheme inserts it in the path automatically.
+> **Note:** The `notify` segment is required in the final URL, but do not type it yourself: Apprise's `apprises://` scheme inserts it into the path automatically, and typing it as well produces `/notify/notify` and a 404. Notification clients that rewrite webhook URLs (changedetection.io among them) are covered in Troubleshooting.
 
 #### Slack format
 
@@ -222,7 +222,7 @@ https://your-nextcloud-server/apps/nc_bot_webhooks/discord-webhook/<room-token>/
 https://your-nextcloud-server/apps/nc_bot_webhooks/apprise-webhook/<room-token>/notify/<auth-token>
 ```
 
-> **Note:** The `notify` segment is required; Apprise's `apprises://` URL scheme inserts it in the path automatically.
+> **Note:** The `notify` segment is required in the final URL, but do not type it yourself: Apprise's `apprises://` scheme inserts it into the path automatically, and typing it as well produces `/notify/notify` and a 404. Notification clients that rewrite webhook URLs (changedetection.io among them) are covered in Troubleshooting.
 
 ### Slack format
 
@@ -712,6 +712,18 @@ RUN printf '%s\n' '' 'RewriteCond %{REQUEST_URI} !^/index.php/' 'RewriteCond %{R
 The image entrypoint rsyncs `/usr/src/nextcloud` into `/var/www/html` at start, so the rule lands in the live docroot on every start and survives container recreates and rebuilds. On non-Docker hosts, the same four lines can be appended directly to the Nextcloud docroot `.htaccess`; a Nextcloud upgrade may overwrite that file, so re-check the catch-all after upgrades.
 
 **Verify:** `curl -I https://<host>/login` should return `200` (not a 404, and not a redirect to `/index.php/login`). Then send a real webhook payload to the configured endpoint and confirm it lands. The first `RewriteCond` is the loop guard: it stops a rewritten `/index.php/...` URI from matching the rule again.
+
+### Your notification tool rewrote the webhook URL (this app is not the culprit)
+
+Some notification clients do not send the webhook URL you copied. They pull it apart and rebuild it their own way. changedetection.io's `apprise://` scheme is not a generic "POST to this URL" tool but an Apprise API client, so it reconstructs the request the way an Apprise API server expects. It inserts the `/notify` segment itself and, by default (`version=2`), moves your auth token out of the path and into a header this app never reads.
+
+So the URL you need is not the one from the settings page. Type `/notify` in as well and you get `/notify/notify`, which matches no route (404). Leave the version unpinned and the auth token leaves the path (401 Unauthorized). The only URL shape that gets a response:
+
+```
+apprise://<host>/apps/nc_bot_webhooks/apprise-webhook/<room-token>/<auth-token>?version=1
+```
+
+No `/notify` (the plugin adds that itself), and `version=1` pinned so the auth token stays in the path where this app can see it. Drop either one and you are back to 404s and 401s.
 
 ---
 
