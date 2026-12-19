@@ -226,7 +226,7 @@ class WebhookController extends Controller {
             ]);
             return new DataResponse(
                 ['status' => 'ok'],
-                Http::STATUS_CREATED,
+                Http::STATUS_OK,
                 ['X-Webhook-Status' => 'ok'],
             );
         }
@@ -486,7 +486,7 @@ class WebhookController extends Controller {
             ]);
             return new DataResponse(
                 ['status' => 'ok'],
-                Http::STATUS_CREATED,
+                Http::STATUS_OK,
                 ['X-Webhook-Status' => 'ok'],
             );
         }
@@ -664,7 +664,7 @@ class WebhookController extends Controller {
             ]);
             return new DataResponse(
                 ['status' => 'ok'],
-                Http::STATUS_CREATED,
+                Http::STATUS_OK,
                 ['X-Webhook-Status' => 'ok'],
             );
         }
